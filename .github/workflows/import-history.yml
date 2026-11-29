@@ -1,0 +1,164 @@
+name: Import the original SER freeze history once
+
+# Remove this file in the subsequent final-publication commit.
+# The bundle is read as Git data; no source or tests in it are executed.
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/import-history.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ser-original-freeze-history-import
+  cancel-in-progress: false
+
+jobs:
+  import-history:
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'WEXP-dev/signed-evaluation-receipts-checker' &&
+      github.repository_id == '1477038186' &&
+      github.repository_owner_id == '294508400'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the triggering main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: true
+          submodules: false
+          lfs: false
+          show-progress: false
+
+      - name: Verify the original bundle and preserve it as ancestry
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_NO_REPLACE_OBJECTS: '1'
+          SER_EXPECTED_EVENT_SHA: ${{ github.sha }}
+          SER_REPOSITORY_ID: ${{ github.repository_id }}
+          SER_OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          import subprocess
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          def git(*args, check=True):
+              result = subprocess.run(
+                  ['git', '-c', 'core.hooksPath=/dev/null',
+                   '-c', 'core.fsmonitor=false', '-c', 'gc.auto=0', *args],
+                  stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+              if check and result.returncode != 0:
+                  # Do not dump Git configuration or credential-bearing errors.
+                  raise SystemExit('Git operation failed: ' + args[0])
+              return result
+
+          def text(*args):
+              return git(*args).stdout.decode('utf-8').strip()
+
+          require(os.environ.get('GITHUB_SERVER_URL') == 'https://github.com', 'Unexpected server')
+          require(os.environ.get('GITHUB_REPOSITORY') == 'WEXP-dev/signed-evaluation-receipts-checker', 'Unexpected repository')
+          require(os.environ['SER_REPOSITORY_ID'] == '1477038186', 'Unexpected repository ID')
+          require(os.environ['SER_OWNER_ID'] == '294508400', 'Unexpected owner ID')
+          require(os.environ.get('GITHUB_REF') == 'refs/heads/main', 'Unexpected ref')
+          require(os.environ.get('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch'), 'Unexpected event')
+
+          origin = 'https://github.com/WEXP-dev/signed-evaluation-receipts-checker'
+          allowed_origins = {origin, origin + '.git'}
+          for args in [('remote', 'get-url', '--all', 'origin'),
+                       ('remote', 'get-url', '--push', '--all', 'origin')]:
+              require(text(*args) in allowed_origins, 'Unexpected origin URL')
+          base = text('rev-parse', '--verify', 'HEAD')
+          require(base == os.environ['SER_EXPECTED_EVENT_SHA'], 'Checkout differs from triggering commit')
+          require(not text('status', '--porcelain=v1'), 'Checkout is not clean')
+          require(git('merge-base', '--is-ancestor', '18d8916b119911b9b49de9383144f77dbbd1bf7e', base, check=False).returncode == 0,
+                  'Initial reviewed LICENSE commit is not an ancestor')
+          base_tree = text('rev-parse', base + '^{tree}')
+
+          bundle = Path('protocol/precomparison.bundle')
+          # Extracted from the reviewed original ZIP, SHA256:
+          # fbbfcc8e15fdc698ee1ce37c6a5ab2133427aa4d02591386e8aed58ed989fb7d
+          require(bundle.is_file() and not bundle.is_symlink(), 'Bundle must be a regular file')
+          bundle_bytes = bundle.read_bytes()
+          require(len(bundle_bytes) == 40012, 'Unexpected bundle size')
+          require(hashlib.sha256(bundle_bytes).hexdigest() == '67468f15c19b5872d3bdd7a0155d50899365783315c2a4babcdb8e9025135ec0',
+                  'Bundle differs from the original ZIP')
+
+          freeze = 'cff0cc3fb7eeea83f5a21eb64018a4e50200293b'
+          expected_tree = 'a7c9c55e80f91dc58b288f6fdc47942741be97f6'
+          private_ref = 'refs/ser-import/original-freeze'
+          require(git('show-ref', '--verify', '--quiet', private_ref, check=False).returncode == 1,
+                  'Temporary local ref already exists')
+          git('bundle', 'verify', str(bundle))
+          require(text('bundle', 'list-heads', str(bundle)) == freeze + ' refs/heads/freeze',
+                  'Unexpected bundle refs')
+          git('-c', 'protocol.file.allow=always', 'fetch', '--no-tags', '--no-write-fetch-head',
+              '--no-recurse-submodules', str(bundle.resolve()), 'refs/heads/freeze:' + private_ref)
+          try:
+              require(text('rev-parse', private_ref + '^{commit}') == freeze, 'Unexpected imported commit')
+              require(text('rev-list', '--parents', '-n', '1', freeze) == freeze, 'Freeze is not the original root commit')
+              require(text('rev-parse', freeze + '^{tree}') == expected_tree, 'Unexpected freeze tree')
+              files = {
+                  'inputs/draft-gruszka-signed-evaluation-receipts-05.txt': '31eb2ea2ffff04f16fd8d8c6c955ef611026960b1cd745e93f42b688655e4de4',
+                  'protocol/FREEZE.sha256': '54fc389caefdec597f94a34adfa3691146170913cd597bb183f6913e58363bcc',
+                  'protocol/readings.md': '32b3e4a6c0a2d3527336d7c2a5cf64d8a14a0939658e9455881cf098afe456e5',
+                  'src/cli.mjs': 'f658eeffd8b876ceb4ed0776f9513f235990e7e3717aa454d3e9e114fe6fec36',
+                  'src/ed25519.mjs': 'dc1a640df3e445f892dd6a85b6ab1554da01178186ad515d8926bb9b9fcc5319',
+                  'src/json.mjs': '30100848f6c96637968baf9a0360587a211b21dce57d123347356128576a4e18',
+                  'src/verify.mjs': '220a240696962deac14478537eb9b2cba58d87a89169a2925bfef23145ee1a1f',
+                  'test/verify.test.mjs': 'c436dce90db1af49c421c1d4974d3aba61696f99ac4224c15f7a737ec75c0cc7',
+              }
+              entries = git('ls-tree', '-rz', freeze).stdout.rstrip(b'\0').split(b'\0')
+              seen = set()
+              for entry in entries:
+                  metadata, raw_path = entry.split(b'\t', 1)
+                  mode, kind, blob = metadata.decode('ascii').split()
+                  path = raw_path.decode('utf-8')
+                  require(mode == '100644' and kind == 'blob' and path in files, 'Unexpected frozen path or mode')
+                  require(hashlib.sha256(git('cat-file', 'blob', blob).stdout).hexdigest() == files[path],
+                          'Frozen file digest mismatch')
+                  seen.add(path)
+              require(seen == set(files) and len(entries) == 8, 'Unexpected frozen file set')
+
+              ancestry = git('merge-base', '--is-ancestor', freeze, base, check=False).returncode
+              require(ancestry in (0, 1), 'Could not check ancestry')
+              if ancestry == 0:
+                  print('Original freeze is already an ancestor; no commit or push needed.')
+              else:
+                  require(text('ls-remote', '--exit-code', 'origin', 'refs/heads/main') == base + '\trefs/heads/main',
+                          'Remote main moved; stop and rerun against the new main')
+                  git('-c', 'user.name=github-actions[bot]',
+                      '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com',
+                      '-c', 'commit.gpgsign=false',
+                      'merge', '--strategy=ours', '--no-ff', '--allow-unrelated-histories', '--no-edit',
+                      '-m', 'Preserve the original SER freeze history without changing the current tree', freeze)
+                  merged = text('rev-parse', 'HEAD')
+                  require(text('rev-parse', 'HEAD^{tree}') == base_tree, 'Merge changed the bootstrap tree')
+                  require(text('rev-list', '--parents', '-n', '1', 'HEAD') == ' '.join([merged, base, freeze]),
+                          'Unexpected merge parents')
+                  require(git('merge-base', '--is-ancestor', freeze, 'HEAD', check=False).returncode == 0,
+                          'Freeze did not become an ancestor')
+                  require(not text('status', '--porcelain=v1'), 'Merge left a dirty checkout')
+                  # Explicit single branch, no force, no tags, no auxiliary refs.
+                  # A concurrent push makes this non-fast-forward update fail.
+                  git('-c', 'push.followTags=false', 'push', 'origin', 'HEAD:refs/heads/main')
+                  print('Imported exact freeze commit:', freeze)
+                  print('Preserved bootstrap tree:', base_tree)
+                  print('Created merge commit:', merged)
+          finally:
+              git('update-ref', '-d', private_ref, freeze)
+          PY
