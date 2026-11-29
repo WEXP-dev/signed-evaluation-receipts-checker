@@ -1,0 +1,96 @@
+{
+  "receiver_freeze": "cff0cc3fb7eeea83f5a21eb64018a4e50200293b",
+  "observations_sha256": "586a5fd2cd104b2227eab9ced064e3dd1e12f43fba673b263f518d983259e304",
+  "document_field": "draft-gruszka-signed-evaluation-receipts-04",
+  "receipt_count": 66,
+  "checked_byte_blocks": 131,
+  "verdict_matches": 66,
+  "first_step_matches_including_pass": 66,
+  "full_matches": 66,
+  "table2_oracles_agree": 66,
+  "actual_verdicts": {
+    "PASS": 10,
+    "FAIL": 56
+  },
+  "actual_failure_steps": {
+    "1": 9,
+    "2": 2,
+    "3": 2,
+    "4": 6,
+    "5": 4,
+    "6": 14,
+    "7": 2,
+    "8": 3,
+    "9": 3,
+    "10": 1,
+    "11": 10
+  },
+  "step11_full_matches": 10,
+  "step11_cases": 10,
+  "appendix_A2_checked": [
+    {
+      "id": "P1",
+      "printed_hex_lengths": {
+        "B": 458,
+        "Receipt": 871
+      }
+    },
+    {
+      "id": "P2",
+      "printed_hex_lengths": {
+        "B": 459,
+        "Receipt": 871
+      }
+    },
+    {
+      "id": "P4",
+      "printed_hex_lengths": {
+        "Receipt": 872
+      }
+    },
+    {
+      "id": "P6",
+      "printed_hex_lengths": {
+        "Receipt": 818
+      }
+    },
+    {
+      "id": "N5",
+      "printed_hex_lengths": {
+        "B": 498,
+        "Receipt": 923
+      }
+    },
+    {
+      "id": "N7",
+      "printed_hex_lengths": {
+        "Receipt": 871
+      }
+    },
+    {
+      "id": "N12",
+      "printed_hex_lengths": {
+        "Receipt": 871
+      }
+    },
+    {
+      "id": "N13",
+      "printed_hex_lengths": {
+        "Receipt": 871
+      }
+    },
+    {
+      "id": "N14",
+      "printed_hex_lengths": {
+        "Receipt": 968
+      }
+    },
+    {
+      "id": "N59",
+      "printed_hex_lengths": {
+        "Receipt": 871
+      }
+    }
+  ],
+  "mismatches": []
+}

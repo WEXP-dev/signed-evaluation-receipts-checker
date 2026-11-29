@@ -1,0 +1,2 @@
+# Keep the byte-pinned experiment identical across checkout platforms.
+* -text
