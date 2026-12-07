@@ -4,6 +4,10 @@ An independent JavaScript receiver for [Signed Evaluation Receipts, draft -05](h
 
 The frozen implementation matches all **66 published vectors: 10 PASS and 56 FAIL**. All 56 failures match the first failing Section 5 step. The ten step-11 cases also match the Section 4.4 rule and the key/R distinction wherever the expected diagnostic specifies a point. The complete observations, comparison and input audit are retained under [`results/`](results/).
 
+## External reproduction
+
+On 6 December 2026, Konrad Gruszka reported that b7n0de ran `verify()` offline at commit `879cf459`. All 66 Table 2 verdicts, all 56 first failing steps, all ten applicable step-11 rules and all eight specified key/R points agreed. Four additional modified inputs were rejected at their expected step. The team did not run the local tests, replay script or CLI. See the [external reproduction record](docs/reproductions/2026-12-06.md).
+
 ## Run the replay
 
 Install Node.js 24, Python 3 and Git, then run from a clone:
