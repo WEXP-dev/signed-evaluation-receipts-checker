@@ -1,4 +1,4 @@
-# Signed Evaluation Receipts checker
+# WEXP Signed Evaluation Receipts Checker
 
 An independent JavaScript receiver for [Signed Evaluation Receipts, draft -05](https://www.ietf.org/archive/id/draft-gruszka-signed-evaluation-receipts-05.txt), with a reproducible conformance experiment and its original Git history.
 
@@ -8,7 +8,15 @@ The frozen implementation matches all **66 published vectors: 10 PASS and 56 FAI
 
 On 6 December 2026, Konrad Gruszka reported that b7n0de ran `verify()` offline at commit `879cf459`. All 66 Table 2 verdicts, all 56 first failing steps, all ten applicable step-11 rules and all eight specified key/R points agreed. Four additional modified inputs were rejected at their expected step. The team did not run the local tests, replay script or CLI. See the [external reproduction record](docs/reproductions/2026-12-06.md).
 
+## First challenge comparison
+
+On 26 December 2026, Konrad Gruszka [confirmed](https://github.com/b7n0de/proofbundle/issues/613#issuecomment-8094993983) that all **200 first-run answers** for `ser-613-1` matched proofbundle 7.0.1 on verdict, first failing step and detail. The receiver returned 67 PASS and 133 FAIL. His team compared the submitted answers without running this checker.
+
+The 66 published cases and 200 challenge cases give **266 matching results** across two sets. See the [comparison record](docs/comparisons/2026-12-26-ser-613-1.md) for the files, versions and limits.
+
 ## Run the replay
+
+The replay covers the 66 published cases only. It leaves the challenge and its first answers untouched.
 
 Install Node.js 24, Python 3 and Git, then run from a clone:
 
@@ -77,6 +85,7 @@ Agreement on these vectors does not establish correctness for every possible inp
 | `protocol/` | Pre-comparison readings, source manifest and original Git bundle |
 | `results/` | Saved observations, their hash, byte audit, per-vector comparison and findings |
 | `tools/`, `reproduce.py` | Input adapter, expectation-free observation, later comparison and offline replay |
+| `docs/reproductions/`, `docs/comparisons/` | External API reproduction and comparison of submitted challenge answers |
 | `docs/history/` | Unmodified original report and package manifest |
 | `LICENSE`, `LICENSE-SCOPE.md`, `licenses/` | Licensing scope and retained third-party notice |
 
